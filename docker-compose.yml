@@ -1,0 +1,33 @@
+services:
+  vidmate-yt-api:
+    build: .
+    image: vidmate-yt-api:latest
+    ports:
+      - "8787:8787"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8787"
+      # usque binds SOCKS5 on loopback inside the container.
+      PROXY: "socks5h://127.0.0.1:40000"
+      WARP_TRANSPORT: "http2"
+      WARP_CONFIG: "/data/warp.json"
+      # Re-register WARP every 4h to mint a new egress IP; flush the server's
+      # cached signed URLs via the loopback admin port afterwards.
+      WARP_ROTATE_INTERVAL: "14400"
+      ADMIN_PORT: "8788"
+    volumes:
+      - warp-data:/data
+    # The MASQUE/QUIC handshake needs the usque process to keep running; give it
+    # a moment on restart storms.
+    restart: unless-stopped
+    # QUIC is UDP; the default bridge network handles it, but this keeps the
+    # container from being recreated on transient failures.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  warp-data:
