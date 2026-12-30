@@ -335,3 +335,12 @@ test("unknown routes return the route list", async () => {
   assert.equal(body.ok, false);
   assert.ok(body.routes.includes("GET /api/search?q="), "route list mentions /api/search");
 });
+
+test("GET /api never exposes upstream API key material", async () => {
+  const { status, body } = await j("/api");
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  const serialized = JSON.stringify(body);
+  assert.doesNotMatch(serialized, /AIza[0-9A-Za-z_-]{20,}/, "upstream API keys must stay server-side");
+  assert.ok(body.apis.every((api) => api.auth === "server-side API key (redacted)" || api.auth === "signed URL (short-lived)"));
+});
